@@ -177,6 +177,15 @@ pub fn assess(a: &Advisory, version: &Version, channel: Channel) -> Assessment {
 
         // A range. Every bound has to parse, or the match proves nothing.
         let bounds = m.bounds();
+        if bounds.is_empty() {
+            // `routeros:*` with nothing pinned names the product, not a range:
+            // believing it reports every release, fixed ones included.
+            unclear = Some(
+                "NVD gives no version bound, so it cannot be checked against this version"
+                    .to_string(),
+            );
+            continue;
+        }
         let mut ok = true;
         let mut inside = true;
         for (label, text) in &bounds {
@@ -438,6 +447,15 @@ mod tests {
         assert_eq!(r.verdict, Verdict::Unclear);
         assert!(r.why.contains("2021-01-04"));
         assert!(r.why.contains("not a version"));
+    }
+
+    /// A bare `routeros:*` with no bound names no range: never "applies".
+    #[test]
+    fn a_match_with_no_bound_at_all_is_unclear_never_applies() {
+        let a = advisory(vec![m("cpe:2.3:o:mikrotik:routeros:*:*:*:*:*:*:*:*", &[])]);
+        let r = assess(&a, &v("7.24.2"), Channel::Stable);
+        assert_eq!(r.verdict, Verdict::Unclear);
+        assert!(r.why.contains("no version bound"), "{}", r.why);
     }
 
     #[test]
